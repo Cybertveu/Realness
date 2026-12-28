@@ -156,6 +156,15 @@ class BudsViewModel(application: Application) : AndroidViewModel(application) {
     private val _lastDeviceMac = MutableStateFlow<String?>(prefs.getString(KEY_LAST_MAC, null))
     val lastDeviceMac: StateFlow<String?> = _lastDeviceMac.asStateFlow()
 
+    private val batteryHistoryTracker = BatteryHistoryTracker(maxSamples = 60, minIntervalMs = 60_000L)
+    private val _batteryHistory = MutableStateFlow<List<BatterySample>>(emptyList())
+    val batteryHistory: StateFlow<List<BatterySample>> = _batteryHistory.asStateFlow()
+
+    fun clearBatteryHistory() {
+        batteryHistoryTracker.clear()
+        _batteryHistory.value = emptyList()
+    }
+
     private val _unsupportedDeviceName = MutableStateFlow<String?>(null)
     val unsupportedDeviceName: StateFlow<String?> = _unsupportedDeviceName.asStateFlow()
 
@@ -387,6 +396,15 @@ class BudsViewModel(application: Application) : AndroidViewModel(application) {
                     val now = System.currentTimeMillis()
                     WidgetStateStore.saveLastCaseBattery(app, mac, st.caseBattery.level, now)
                     _lastCaseBattery.value = st.caseBattery.level to now
+                }
+                if (connectionState.value == BleConnectionState.CONNECTED) {
+                    _batteryHistory.value = batteryHistoryTracker.record(
+                        deviceKey = mac,
+                        leftLevel = st.leftBattery.level,
+                        rightLevel = st.rightBattery.level,
+                        caseLevel = st.caseBattery.level,
+                        nowMs = System.currentTimeMillis()
+                    )
                 }
                 syncWidgets()
             }

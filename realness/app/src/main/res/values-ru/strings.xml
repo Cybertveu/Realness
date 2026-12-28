@@ -396,4 +396,11 @@
     <string name="autoeq_github_loaded_count">Загружено профилей AutoEq с GitHub: %d</string>
     <string name="autoeq_fetch_error">Ошибка загрузки AutoEq: %s</string>
     <string name="autoeq_no_results">Подходящих моделей не найдено</string>
+    <string name="battery_history_title">История разряда (сессия)</string>
+    <string name="battery_history_clear">Сбросить</string>
+    <string name="battery_history_left">Л %s</string>
+    <string name="battery_history_right">П %s</string>
+    <string name="battery_history_case">Кейс %s</string>
+    <string name="battery_history_delta_none">Без изм.</string>
+    <string name="battery_history_samples">Точек: %d</string>
 </resources>

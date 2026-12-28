@@ -6,8 +6,13 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
+import androidx.annotation.LayoutRes
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,19 +28,124 @@ class RealnessCompactWidgetProvider : AppWidgetProvider() {
         const val ACTION_CYCLE_ANC = "uwu.realness.gitveu.widget.ACTION_CYCLE_ANC"
         const val ACTION_COMPACT_REFRESH = "uwu.realness.gitveu.widget.ACTION_COMPACT_REFRESH"
 
+        private const val MEDIUM_MIN_WIDTH_DP = 205
+        private const val WIDE_MIN_WIDTH_DP = 285
+
         fun updateAll(context: Context) {
             val mgr = AppWidgetManager.getInstance(context)
             val ids = mgr.getAppWidgetIds(ComponentName(context, RealnessCompactWidgetProvider::class.java))
             if (ids.isEmpty()) return
-            val views = buildViews(context)
             for (id in ids) {
-                mgr.updateAppWidget(id, views)
+                mgr.updateAppWidget(id, buildViewsForWidget(context, mgr, id))
             }
+        }
+
+        fun buildViewsForWidget(context: Context, mgr: AppWidgetManager, appWidgetId: Int): RemoteViews {
+            val snap = WidgetStateStore.loadSnapshot(context)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                return buildResponsiveViewsApi31(context, snap)
+            }
+            val minWidthDp = mgr.getAppWidgetOptions(appWidgetId)
+                ?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+                ?.takeIf { it > 0 }
+                ?: 250
+            return buildViewsForWidth(context, snap, minWidthDp)
         }
 
         fun buildViews(context: Context): RemoteViews {
             val snap = WidgetStateStore.loadSnapshot(context)
-            val rv = RemoteViews(context.packageName, R.layout.widget_realness_compact)
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                buildResponsiveViewsApi31(context, snap)
+            } else {
+                buildViewsForWidth(context, snap, 290)
+            }
+        }
+
+        @RequiresApi(Build.VERSION_CODES.S)
+        private fun buildResponsiveViewsApi31(
+            context: Context,
+            snap: WidgetStateStore.WidgetSnapshot
+        ): RemoteViews {
+            val narrow = buildSingleLayoutViews(
+                context = context,
+                snap = snap,
+                layoutRes = R.layout.widget_realness_compact_narrow,
+                ringDp = 26f,
+                singleRingDp = 30f,
+                ancIconDp = 18f,
+                showCaseTime = false
+            )
+            val medium = buildSingleLayoutViews(
+                context = context,
+                snap = snap,
+                layoutRes = R.layout.widget_realness_compact_medium,
+                ringDp = 28f,
+                singleRingDp = 32f,
+                ancIconDp = 19f,
+                showCaseTime = true
+            )
+            val wide = buildSingleLayoutViews(
+                context = context,
+                snap = snap,
+                layoutRes = R.layout.widget_realness_compact,
+                ringDp = 28f,
+                singleRingDp = 34f,
+                ancIconDp = 20f,
+                showCaseTime = true
+            )
+            return RemoteViews(
+                mapOf(
+                    SizeF(60f, 32f) to narrow,
+                    SizeF(MEDIUM_MIN_WIDTH_DP.toFloat(), 32f) to medium,
+                    SizeF(WIDE_MIN_WIDTH_DP.toFloat(), 32f) to wide
+                )
+            )
+        }
+
+        private fun buildViewsForWidth(
+            context: Context,
+            snap: WidgetStateStore.WidgetSnapshot,
+            minWidthDp: Int
+        ): RemoteViews = when {
+            minWidthDp < MEDIUM_MIN_WIDTH_DP -> buildSingleLayoutViews(
+                context = context,
+                snap = snap,
+                layoutRes = R.layout.widget_realness_compact_narrow,
+                ringDp = 26f,
+                singleRingDp = 30f,
+                ancIconDp = 18f,
+                showCaseTime = false
+            )
+            minWidthDp < WIDE_MIN_WIDTH_DP -> buildSingleLayoutViews(
+                context = context,
+                snap = snap,
+                layoutRes = R.layout.widget_realness_compact_medium,
+                ringDp = 28f,
+                singleRingDp = 32f,
+                ancIconDp = 19f,
+                showCaseTime = true
+            )
+            else -> buildSingleLayoutViews(
+                context = context,
+                snap = snap,
+                layoutRes = R.layout.widget_realness_compact,
+                ringDp = 28f,
+                singleRingDp = 34f,
+                ancIconDp = 20f,
+                showCaseTime = true
+            )
+        }
+
+        private fun buildSingleLayoutViews(
+            context: Context,
+            snap: WidgetStateStore.WidgetSnapshot,
+            @LayoutRes layoutRes: Int,
+            ringDp: Float,
+            singleRingDp: Float,
+            ancIconDp: Float,
+            showCaseTime: Boolean
+        ): RemoteViews {
+            val rv = RemoteViews(context.packageName, layoutRes)
 
             val openIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -70,7 +180,7 @@ class RealnessCompactWidgetProvider : AppWidgetProvider() {
                         charging = snap.leftCharging,
                         dimmed = !snap.connected,
                         glyphRes = R.drawable.ic_widget_headset,
-                        sizeDp = 34f
+                        sizeDp = singleRingDp
                     )
                 )
             } else {
@@ -85,7 +195,7 @@ class RealnessCompactWidgetProvider : AppWidgetProvider() {
                         charging = snap.leftCharging,
                         dimmed = !snap.connected,
                         glyphRes = R.drawable.ic_widget_bud_left,
-                        sizeDp = 30f
+                        sizeDp = ringDp
                     )
                 )
                 rv.setTextViewText(
@@ -101,7 +211,7 @@ class RealnessCompactWidgetProvider : AppWidgetProvider() {
                         charging = snap.rightCharging,
                         dimmed = !snap.connected,
                         glyphRes = R.drawable.ic_widget_bud_right,
-                        sizeDp = 30f
+                        sizeDp = ringDp
                     )
                 )
                 rv.setTextViewText(
@@ -123,7 +233,7 @@ class RealnessCompactWidgetProvider : AppWidgetProvider() {
                         charging = liveCase && snap.caseCharging,
                         dimmed = !liveCase,
                         glyphRes = R.drawable.ic_widget_case,
-                        sizeDp = 30f
+                        sizeDp = ringDp
                     )
                 )
                 if (liveCase) {
@@ -131,11 +241,15 @@ class RealnessCompactWidgetProvider : AppWidgetProvider() {
                     rv.setViewVisibility(R.id.widget_compact_case_time, View.GONE)
                 } else if (snap.lastCaseLevel != null && snap.lastCaseTimeMs != null) {
                     rv.setTextViewText(R.id.widget_compact_case_val, "${snap.lastCaseLevel}%")
-                    rv.setTextViewText(
-                        R.id.widget_compact_case_time,
-                        WidgetStateStore.formatShortRelativeTime(context, snap.lastCaseTimeMs)
-                    )
-                    rv.setViewVisibility(R.id.widget_compact_case_time, View.VISIBLE)
+                    if (showCaseTime) {
+                        rv.setTextViewText(
+                            R.id.widget_compact_case_time,
+                            WidgetStateStore.formatShortRelativeTime(context, snap.lastCaseTimeMs)
+                        )
+                        rv.setViewVisibility(R.id.widget_compact_case_time, View.VISIBLE)
+                    } else {
+                        rv.setViewVisibility(R.id.widget_compact_case_time, View.GONE)
+                    }
                 } else {
                     rv.setTextViewText(R.id.widget_compact_case_val, "—")
                     rv.setViewVisibility(R.id.widget_compact_case_time, View.GONE)
@@ -158,7 +272,7 @@ class RealnessCompactWidgetProvider : AppWidgetProvider() {
                 )
                 rv.setImageViewBitmap(
                     R.id.widget_compact_anc_icon,
-                    WidgetRingRenderer.renderTintedIcon(context, WidgetRingRenderer.ancIconRes(snap.ancMode), fg, 20f)
+                    WidgetRingRenderer.renderTintedIcon(context, WidgetRingRenderer.ancIconRes(snap.ancMode), fg, ancIconDp)
                 )
                 val cycleIntent = Intent(context, RealnessCompactWidgetProvider::class.java).apply {
                     action = ACTION_CYCLE_ANC
@@ -176,14 +290,23 @@ class RealnessCompactWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        val views = buildViews(context)
         for (id in appWidgetIds) {
-            appWidgetManager.updateAppWidget(id, views)
+            appWidgetManager.updateAppWidget(id, buildViewsForWidget(context, appWidgetManager, id))
         }
         val app = RealnessApp.from(context)
         app.runBroadcastSync(goAsync()) {
             app.syncWidgetFromActiveDevice()
         }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        appWidgetManager.updateAppWidget(appWidgetId, buildViewsForWidget(context, appWidgetManager, appWidgetId))
     }
 
     override fun onDisabled(context: Context) {

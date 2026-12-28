@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_compact_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:baselineAligned="false"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="6dp">
+
+    <!-- Medium 3x1 TWS Strip: 3 vertical Ring + % tonal cards -->
+    <LinearLayout
+        android:id="@+id/widget_compact_tws_group"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/widget_card_inner"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="3dp"
+            android:paddingVertical="3dp">
+
+            <ImageView
+                android:id="@+id/widget_compact_left_ring"
+                android:layout_width="match_parent"
+                android:layout_height="26dp"
+                android:contentDescription="@string/battery_left"
+                android:scaleType="fitCenter" />
+
+            <TextView
+                android:id="@+id/widget_compact_left_val"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFeatureSettings="tnum"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="—"
+                android:textColor="@color/widget_on_surface"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_compact_case_card"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_card_inner"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="3dp"
+            android:paddingVertical="3dp">
+
+            <ImageView
+                android:id="@+id/widget_compact_case_ring"
+                android:layout_width="match_parent"
+                android:layout_height="26dp"
+                android:contentDescription="@string/battery_case"
+                android:scaleType="fitCenter" />
+
+            <TextView
+                android:id="@+id/widget_compact_case_val"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFeatureSettings="tnum"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="—"
+                android:textColor="@color/widget_on_surface"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_compact_case_time"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text=""
+                android:textColor="@color/widget_on_surface_variant"
+                android:textSize="7.5sp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/widget_card_inner"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="3dp"
+            android:paddingVertical="3dp">
+
+            <ImageView
+                android:id="@+id/widget_compact_right_ring"
+                android:layout_width="match_parent"
+                android:layout_height="26dp"
+                android:contentDescription="@string/battery_right"
+                android:scaleType="fitCenter" />
+
+            <TextView
+                android:id="@+id/widget_compact_right_val"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFeatureSettings="tnum"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="—"
+                android:textColor="@color/widget_on_surface"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Single-Battery Headset Strip -->
+    <LinearLayout
+        android:id="@+id/widget_compact_single_group"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="@drawable/widget_card_inner"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="10dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/widget_compact_single_ring"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:contentDescription="@string/battery_headset"
+            android:scaleType="fitCenter" />
+
+        <TextView
+            android:id="@+id/widget_compact_single_name"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="6dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="@string/app_name"
+            android:textColor="@color/widget_on_surface"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_compact_single_val"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFeatureSettings="tnum"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="—"
+            android:textColor="@color/widget_on_surface"
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Quick ANC Cycle Icon Button -->
+    <LinearLayout
+        android:id="@+id/widget_compact_anc_btn"
+        android:layout_width="40dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="5dp"
+        android:background="@drawable/widget_pill_selected"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <ImageView
+            android:id="@+id/widget_compact_anc_icon"
+            android:layout_width="19dp"
+            android:layout_height="19dp"
+            android:contentDescription="@string/widget_anc_short"
+            android:scaleType="fitCenter" />
+    </LinearLayout>
+</LinearLayout>

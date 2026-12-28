@@ -75,6 +75,8 @@ import uwu.realness.gitveu.protocol.BudsProtocol.TouchAction
 import uwu.realness.gitveu.protocol.BudsProtocol.TouchGesture
 import uwu.realness.gitveu.protocol.BudsProtocol.TouchSide
 import uwu.realness.gitveu.protocol.BudsProtocol.getAvailableActions
+import uwu.realness.gitveu.ui.components.BatteryHistoryCard
+import uwu.realness.gitveu.ui.components.UseTimeCard
 import uwu.realness.gitveu.viewmodel.BudsViewModel
 import uwu.realness.gitveu.viewmodel.MonoAudioResult
 import uwu.realness.gitveu.viewmodel.RenameScope
@@ -365,6 +367,7 @@ fun MainScreen(
     val lastDeviceMac by viewModel.lastDeviceMac.collectAsState()
     val customDeviceAlias by viewModel.customDeviceAlias.collectAsState()
     val lastCaseBattery by viewModel.lastCaseBattery.collectAsState()
+    val batteryHistory by viewModel.batteryHistory.collectAsState()
     val unsupportedDeviceName by viewModel.unsupportedDeviceName.collectAsState()
     val logs by viewModel.recentLogs.collectAsState()
     val hasPermissions by viewModel.hasPermissions.collectAsState()
@@ -980,6 +983,14 @@ fun MainScreen(
                     UseTimeCard(
                         leftMinutes = budsState.leftUseTimeMinutes,
                         rightMinutes = budsState.rightUseTimeMinutes
+                    )
+                }
+
+                // Session Battery Drain History
+                if (batteryHistory.size >= 2) {
+                    BatteryHistoryCard(
+                        samples = batteryHistory,
+                        onClear = { viewModel.clearBatteryHistory() }
                     )
                 }
                 }
@@ -4088,95 +4099,6 @@ fun AutoSizeSingleLineText(
             }
         }
     )
-}
-
-@Composable
-fun UseTimeCard(
-    leftMinutes: Int?,
-    rightMinutes: Int?
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(24.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.use_time_total),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (leftMinutes != null) {
-                    UseTimeSideItem(
-                        badge = "L",
-                        minutes = leftMinutes,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                if (rightMinutes != null) {
-                    UseTimeSideItem(
-                        badge = "R",
-                        minutes = rightMinutes,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun UseTimeSideItem(
-    badge: String,
-    minutes: Int,
-    modifier: Modifier = Modifier
-) {
-    val hours = minutes / 60
-    val mins = minutes % 60
-    val formatted = if (hours > 0) {
-        stringResource(R.string.use_time_format_hm, hours, mins)
-    } else {
-        stringResource(R.string.use_time_format_m, mins)
-    }
-
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.secondaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = badge,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-        }
-        Text(
-            text = formatted,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontWeight = FontWeight.Medium,
-                fontFeatureSettings = "tnum"
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
-        )
-    }
 }
 
 @Composable

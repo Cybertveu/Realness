@@ -6,7 +6,7 @@
     android:background="@drawable/widget_bg_vertical"
     android:gravity="center_horizontal"
     android:orientation="vertical"
-    android:padding="6dp">
+    android:padding="5dp">
 
     <!-- Circular Battery Ring Column -->
     <LinearLayout
@@ -16,7 +16,7 @@
         android:background="@drawable/widget_card_inner_vertical"
         android:gravity="center"
         android:orientation="vertical"
-        android:paddingHorizontal="4dp"
+        android:paddingHorizontal="3dp"
         android:paddingVertical="5dp">
 
         <!-- TWS Vertical Ring Stack (L / R / C) - rings aligned strictly on one vertical axis -->

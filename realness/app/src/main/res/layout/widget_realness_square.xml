@@ -28,7 +28,7 @@
 
             <ImageView
                 android:id="@+id/widget_square_left_ring"
-                android:layout_width="38dp"
+                android:layout_width="match_parent"
                 android:layout_height="38dp"
                 android:contentDescription="@string/battery_left"
                 android:scaleType="fitCenter" />
@@ -38,6 +38,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
+                android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="—"
@@ -58,7 +59,7 @@
 
             <ImageView
                 android:id="@+id/widget_square_right_ring"
-                android:layout_width="38dp"
+                android:layout_width="match_parent"
                 android:layout_height="38dp"
                 android:contentDescription="@string/battery_right"
                 android:scaleType="fitCenter" />
@@ -68,6 +69,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
+                android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="—"
@@ -181,9 +183,9 @@
 
         <LinearLayout
             android:id="@+id/widget_square_anc_btn"
-            android:layout_width="46dp"
+            android:layout_width="42dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="5dp"
             android:background="@drawable/widget_pill_selected"
             android:gravity="center"
             android:orientation="vertical">

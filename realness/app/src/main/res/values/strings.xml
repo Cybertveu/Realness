@@ -396,4 +396,11 @@
     <string name="autoeq_github_loaded_count">%d GitHub AutoEq profiles loaded</string>
     <string name="autoeq_fetch_error">AutoEq fetch error: %s</string>
     <string name="autoeq_no_results">No matching headphones found</string>
+    <string name="battery_history_title">Battery history (session)</string>
+    <string name="battery_history_clear">Clear</string>
+    <string name="battery_history_left">L %s</string>
+    <string name="battery_history_right">R %s</string>
+    <string name="battery_history_case">Case %s</string>
+    <string name="battery_history_delta_none">Stable</string>
+    <string name="battery_history_samples">%d samples</string>
 </resources>
