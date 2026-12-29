@@ -156,13 +156,13 @@ class BudsViewModel(application: Application) : AndroidViewModel(application) {
     private val _lastDeviceMac = MutableStateFlow<String?>(prefs.getString(KEY_LAST_MAC, null))
     val lastDeviceMac: StateFlow<String?> = _lastDeviceMac.asStateFlow()
 
-    private val batteryHistoryTracker = BatteryHistoryTracker(maxSamples = 60, minIntervalMs = 60_000L)
-    private val _batteryHistory = MutableStateFlow<List<BatterySample>>(emptyList())
-    val batteryHistory: StateFlow<List<BatterySample>> = _batteryHistory.asStateFlow()
+    val batteryHistory: StateFlow<List<BatterySample>> = app.batteryHistoryStore.history
 
     fun clearBatteryHistory() {
-        batteryHistoryTracker.clear()
-        _batteryHistory.value = emptyList()
+        val mac = usbManager.detectedUsbHeadset.value?.usbId
+            ?: _detectedBudsDevice.value?.address
+            ?: _lastDeviceMac.value
+        app.batteryHistoryStore.clear(mac)
     }
 
     private val _unsupportedDeviceName = MutableStateFlow<String?>(null)
@@ -391,22 +391,45 @@ class BudsViewModel(application: Application) : AndroidViewModel(application) {
         // Persist last known case battery + sync widgets whenever state changes
         viewModelScope.launch {
             budsState.collect { st ->
-                val mac = _detectedBudsDevice.value?.address ?: _lastDeviceMac.value
+                val mac = usbManager.detectedUsbHeadset.value?.usbId
+                    ?: _detectedBudsDevice.value?.address
+                    ?: _lastDeviceMac.value
                 if (!mac.isNullOrBlank() && st.caseBattery.level in 0..100) {
                     val now = System.currentTimeMillis()
                     WidgetStateStore.saveLastCaseBattery(app, mac, st.caseBattery.level, now)
                     _lastCaseBattery.value = st.caseBattery.level to now
                 }
-                if (connectionState.value == BleConnectionState.CONNECTED) {
-                    _batteryHistory.value = batteryHistoryTracker.record(
-                        deviceKey = mac,
+                if (connectionState.value == BleConnectionState.CONNECTED && !mac.isNullOrBlank()) {
+                    app.batteryHistoryStore.record(
+                        mac = mac,
                         leftLevel = st.leftBattery.level,
                         rightLevel = st.rightBattery.level,
-                        caseLevel = st.caseBattery.level,
-                        nowMs = System.currentTimeMillis()
+                        caseLevel = st.caseBattery.level
                     )
                 }
                 syncWidgets()
+            }
+        }
+
+        // Periodic 60s history sampler while connected so flat battery levels still build a time axis
+        // (StateFlow deduplicates identical BudsState objects)
+        viewModelScope.launch {
+            while (true) {
+                delay(60_000L)
+                if (connectionState.value == BleConnectionState.CONNECTED) {
+                    val mac = usbManager.detectedUsbHeadset.value?.usbId
+                        ?: _detectedBudsDevice.value?.address
+                        ?: _lastDeviceMac.value
+                    val st = budsState.value
+                    if (!mac.isNullOrBlank()) {
+                        app.batteryHistoryStore.record(
+                            mac = mac,
+                            leftLevel = st.leftBattery.level,
+                            rightLevel = st.rightBattery.level,
+                            caseLevel = st.caseBattery.level
+                        )
+                    }
+                }
             }
         }
 
@@ -418,6 +441,7 @@ class BudsViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         // Initial USB scan (works even without Bluetooth permissions!)
+        _lastDeviceMac.value?.let { app.batteryHistoryStore.loadForDevice(it) }
         usbManager.scanDevices()
         checkUsbDeviceState()
     }
@@ -469,6 +493,9 @@ class BudsViewModel(application: Application) : AndroidViewModel(application) {
     private fun loadDeviceMetadata(mac: String?) {
         _customDeviceAlias.value = if (mac != null) prefs.getString(KEY_ALIAS_PREFIX + mac, null) else null
         _lastCaseBattery.value = WidgetStateStore.getLastCaseBattery(app, mac)
+        if (!mac.isNullOrBlank()) {
+            app.batteryHistoryStore.loadForDevice(mac)
+        }
     }
 
     private fun saveLastDevice(device: BluetoothDevice, model: BudsModel) {

@@ -17,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +32,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import uwu.realness.gitveu.R
 import uwu.realness.gitveu.viewmodel.BatterySample
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun UseTimeCard(
@@ -122,7 +126,7 @@ private fun UseTimeSideItem(
 }
 
 /**
- * Compact Material 3 Expressive session battery drain history chart (L / R / Case).
+ * Compact Material 3 Expressive persistent battery drain history chart (L / R / Case, last 24h).
  */
 @Composable
 fun BatteryHistoryCard(
@@ -130,27 +134,30 @@ fun BatteryHistoryCard(
     onClear: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (samples.size < 2) return
+    if (samples.isEmpty()) return
 
     val leftColor = MaterialTheme.colorScheme.primary
     val rightColor = MaterialTheme.colorScheme.tertiary
     val caseColor = MaterialTheme.colorScheme.onSurfaceVariant
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
-    fun formatDelta(selector: (BatterySample) -> Int?): String? {
+    fun formatChannelSummary(selector: (BatterySample) -> Int?): String? {
         val vals = samples.mapNotNull(selector)
-        if (vals.size < 2) return null
-        val diff = vals.last() - vals.first()
+        if (vals.isEmpty()) return null
+        val latest = vals.last()
+        if (vals.size < 2) return "$latest%"
+        val diff = latest - vals.first()
         return when {
-            diff == 0 -> "0%"
-            diff > 0 -> "+$diff%"
-            else -> "$diff%"
+            diff == 0 -> "$latest%"
+            diff > 0 -> "$latest% (+$diff%)"
+            else -> "$latest% ($diff%)"
         }
     }
 
-    val leftDelta = formatDelta { it.left }
-    val rightDelta = formatDelta { it.right }
-    val caseDelta = formatDelta { it.caseLevel }
+    val leftSummary = formatChannelSummary { it.left }
+    val rightSummary = formatChannelSummary { it.right }
+    val caseSummary = formatChannelSummary { it.caseLevel }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -175,7 +182,11 @@ fun BatteryHistoryCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = stringResource(R.string.battery_history_samples, samples.size),
+                        text = if (samples.size < 2) {
+                            stringResource(R.string.battery_history_collecting)
+                        } else {
+                            stringResource(R.string.battery_history_samples, samples.size)
+                        },
                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
                     )
@@ -188,60 +199,80 @@ fun BatteryHistoryCard(
                 }
             }
 
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-            ) {
-                val w = size.width
-                val h = size.height
-                val tStart = samples.first().timestampMs
-                val tSpan = (samples.last().timestampMs - tStart).coerceAtLeast(1L).toFloat()
+            if (samples.size >= 2) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(68.dp)
+                ) {
+                    val padX = 4.dp.toPx()
+                    val padY = 5.dp.toPx()
+                    val drawW = (size.width - padX * 2f).coerceAtLeast(1f)
+                    val drawH = (size.height - padY * 2f).coerceAtLeast(1f)
+                    val tStart = samples.first().timestampMs
+                    val tSpan = (samples.last().timestampMs - tStart).coerceAtLeast(1L).toFloat()
 
-                // Horizontal reference grid lines (0%, 50%, 100%)
-                listOf(0f, 0.5f, 1f).forEach { frac ->
-                    val y = 4f + frac * (h - 8f)
-                    drawLine(
-                        color = gridColor,
-                        start = Offset(0f, y),
-                        end = Offset(w, y),
-                        strokeWidth = 1.dp.toPx()
-                    )
-                }
-
-                fun drawSeries(color: Color, selector: (BatterySample) -> Int?) {
-                    val pts = samples.mapNotNull { s ->
-                        val v = selector(s) ?: return@mapNotNull null
-                        val x = ((s.timestampMs - tStart) / tSpan) * w
-                        val y = 4f + (1f - (v.coerceIn(0, 100) / 100f)) * (h - 8f)
-                        Offset(x, y)
-                    }
-                    if (pts.isEmpty()) return
-                    if (pts.size == 1) {
-                        drawCircle(color = color, radius = 3.dp.toPx(), center = pts.first())
-                        return
-                    }
-                    val path = Path().apply {
-                        moveTo(pts.first().x, pts.first().y)
-                        for (i in 1 until pts.size) {
-                            lineTo(pts[i].x, pts[i].y)
-                        }
-                    }
-                    drawPath(
-                        path = path,
-                        color = color,
-                        style = Stroke(
-                            width = 2.dp.toPx(),
-                            cap = StrokeCap.Round,
-                            join = StrokeJoin.Round
+                    // Horizontal reference grid lines (100%, 50%, 0%)
+                    listOf(0f, 0.5f, 1f).forEach { frac ->
+                        val y = padY + frac * drawH
+                        drawLine(
+                            color = gridColor,
+                            start = Offset(padX, y),
+                            end = Offset(padX + drawW, y),
+                            strokeWidth = 1.dp.toPx()
                         )
-                    )
-                    drawCircle(color = color, radius = 2.5.dp.toPx(), center = pts.last())
+                    }
+
+                    fun drawSeries(color: Color, selector: (BatterySample) -> Int?) {
+                        val pts = samples.mapNotNull { s ->
+                            val v = selector(s) ?: return@mapNotNull null
+                            val x = padX + ((s.timestampMs - tStart) / tSpan) * drawW
+                            val y = padY + (1f - (v.coerceIn(0, 100) / 100f)) * drawH
+                            Offset(x, y)
+                        }
+                        if (pts.isEmpty()) return
+                        if (pts.size == 1) {
+                            drawCircle(color = color, radius = 3.dp.toPx(), center = pts.first())
+                            return
+                        }
+                        val path = Path().apply {
+                            moveTo(pts.first().x, pts.first().y)
+                            for (i in 1 until pts.size) {
+                                lineTo(pts[i].x, pts[i].y)
+                            }
+                        }
+                        drawPath(
+                            path = path,
+                            color = color,
+                            style = Stroke(
+                                width = 2.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round
+                            )
+                        )
+                        drawCircle(color = color, radius = 2.5.dp.toPx(), center = pts.last())
+                    }
+
+                    drawSeries(caseColor) { it.caseLevel }
+                    drawSeries(rightColor) { it.right }
+                    drawSeries(leftColor) { it.left }
                 }
 
-                drawSeries(caseColor) { it.caseLevel }
-                drawSeries(rightColor) { it.right }
-                drawSeries(leftColor) { it.left }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = timeFmt.format(Date(samples.first().timestampMs)),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                    )
+                    Text(
+                        text = timeFmt.format(Date(samples.last().timestampMs)),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                    )
+                }
             }
 
             Row(
@@ -249,22 +280,22 @@ fun BatteryHistoryCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (leftDelta != null) {
+                if (leftSummary != null) {
                     HistoryLegendChip(
                         color = leftColor,
-                        label = stringResource(R.string.battery_history_left, leftDelta)
+                        label = stringResource(R.string.battery_history_left, leftSummary)
                     )
                 }
-                if (rightDelta != null) {
+                if (rightSummary != null) {
                     HistoryLegendChip(
                         color = rightColor,
-                        label = stringResource(R.string.battery_history_right, rightDelta)
+                        label = stringResource(R.string.battery_history_right, rightSummary)
                     )
                 }
-                if (caseDelta != null) {
+                if (caseSummary != null) {
                     HistoryLegendChip(
                         color = caseColor,
-                        label = stringResource(R.string.battery_history_case, caseDelta)
+                        label = stringResource(R.string.battery_history_case, caseSummary)
                     )
                 }
             }

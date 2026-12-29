@@ -30,6 +30,7 @@ import uwu.realness.gitveu.ble.BudsConnectionManager
 import uwu.realness.gitveu.overlay.ConnectionPopupManager
 import uwu.realness.gitveu.protocol.BudsProtocol
 import uwu.realness.gitveu.usb.LogitechUsbManager
+import uwu.realness.gitveu.viewmodel.BatteryHistoryStore
 import uwu.realness.gitveu.widget.RealnessCompactWidgetProvider
 import uwu.realness.gitveu.widget.RealnessMiniWidgetProvider
 import uwu.realness.gitveu.widget.RealnessSquareWidgetProvider
@@ -48,6 +49,9 @@ class RealnessApp : Application() {
         private set
 
     lateinit var popupManager: ConnectionPopupManager
+        private set
+
+    lateinit var batteryHistoryStore: BatteryHistoryStore
         private set
 
     fun isAppInForeground(): Boolean = startedActivities.get() > 0
@@ -103,6 +107,7 @@ class RealnessApp : Application() {
         bleManager = BudsConnectionManager(this)
         usbManager = LogitechUsbManager(this)
         popupManager = ConnectionPopupManager(this)
+        batteryHistoryStore = BatteryHistoryStore(this)
 
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
@@ -130,7 +135,7 @@ class RealnessApp : Application() {
             override fun onActivityDestroyed(activity: Activity) {}
         })
 
-        // Process-wide observer: keep Home Screen Widgets live even when MainActivity is closed
+        // Process-wide observer: persist battery history & keep Home Screen Widgets live even when MainActivity is closed
         appScope.launch {
             combine(
                 bleManager.connectionState,
@@ -140,6 +145,7 @@ class RealnessApp : Application() {
             ) { bleConn, bleSt, usbConn, usbTel ->
                 QuadState(bleConn, bleSt, usbConn, usbTel)
             }.collect { q ->
+                recordBatteryHistoryIfConnected(q)
                 if (!hasAnyWidgets()) return@collect
                 persistAndPushIfChanged(q)
             }
@@ -166,6 +172,21 @@ class RealnessApp : Application() {
         val usbConn: Boolean,
         val usbTel: LogitechUsbManager.UsbTelemetry?
     )
+
+    private fun recordBatteryHistoryIfConnected(q: QuadState) {
+        if (q.usbConn && q.usbTel != null && q.usbTel.online) {
+            val mac = usbManager.detectedUsbHeadset.value?.usbId ?: return
+            batteryHistoryStore.record(mac, q.usbTel.percent, q.usbTel.percent, -1)
+        } else if (q.bleConn == BleConnectionState.CONNECTED) {
+            val mac = bleManager.activeDevice?.address ?: return
+            batteryHistoryStore.record(
+                mac = mac,
+                leftLevel = q.bleSt.leftBattery.level,
+                rightLevel = q.bleSt.rightBattery.level,
+                caseLevel = q.bleSt.caseBattery.level
+            )
+        }
+    }
 
     private fun refreshCaseAgeIfChanged() {
         val snap = WidgetStateStore.loadSnapshot(this)

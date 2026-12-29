@@ -985,14 +985,14 @@ fun MainScreen(
                         rightMinutes = budsState.rightUseTimeMinutes
                     )
                 }
+                }
 
-                // Session Battery Drain History
-                if (batteryHistory.size >= 2) {
+                // Persistent Battery Drain History (24h, survives app restarts & case open/close)
+                if (batteryHistory.isNotEmpty()) {
                     BatteryHistoryCard(
                         samples = batteryHistory,
                         onClear = { viewModel.clearBatteryHistory() }
                     )
-                }
                 }
 
                 // Universal Mono Audio Switch Card (hardware sum_to_mono on Pixel Buds Pro/Pro 2, or Android system Mono)

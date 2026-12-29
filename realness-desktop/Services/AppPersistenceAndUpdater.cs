@@ -126,7 +126,7 @@ public sealed record DesktopReleaseInfo(
 /// </summary>
 public static class DesktopAppUpdater
 {
-    public const string CurrentVersion = "2.3";
+    public const string CurrentVersion = "2.3.1";
     private static readonly string[] ApiUrls =
     [
         "https://api.github.com/repos/Gitveu/Realness/releases?per_page=15",
