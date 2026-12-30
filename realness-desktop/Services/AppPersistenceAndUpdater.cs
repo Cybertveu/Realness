@@ -126,9 +126,10 @@ public sealed record DesktopReleaseInfo(
 /// </summary>
 public static class DesktopAppUpdater
 {
-    public const string CurrentVersion = "2.3.1";
+    public const string CurrentVersion = "2.3.2";
     private static readonly string[] ApiUrls =
     [
+        "https://api.github.com/repos/Cybertveu/Realness/releases?per_page=15",
         "https://api.github.com/repos/Gitveu/Realness/releases?per_page=15",
         "https://api.github.com/repos/Gitveu/Realess/releases?per_page=15"
     ];
@@ -197,7 +198,8 @@ public static class DesktopAppUpdater
                 if (!IsNewerVersion(norm, CurrentVersion)) continue;
 
                 string htmlUrl = MatchStr(chunk, "\"html_url\"\\s*:\\s*\"(https://github\\.com/[^\"]+/releases/tag/[^\"]+)\"")
-                    ?? "https://github.com/Gitveu/Realness/releases";
+                    ?? "https://github.com/Cybertveu/Realness/releases";
+                string releaseNotes = ExtractJsonStringField(chunk, "body").Trim();
                 string? exeUrl = null;
                 string assetName = "";
                 long assetSize = 0;
@@ -211,7 +213,7 @@ public static class DesktopAppUpdater
                     exeUrl = assetMatches[0].Groups[3].Value;
                 }
 
-                var cand = new DesktopReleaseInfo(CurrentVersion, norm, tag, isPre, exeUrl, htmlUrl, assetName, assetSize, "");
+                var cand = new DesktopReleaseInfo(CurrentVersion, norm, tag, isPre, exeUrl, htmlUrl, assetName, assetSize, releaseNotes);
                 if (best == null || IsNewerVersion(cand.LatestVersion, best.LatestVersion)) best = cand;
             }
 
@@ -261,6 +263,41 @@ public static class DesktopAppUpdater
     {
         var m = Regex.Match(text, pattern);
         return m.Success ? m.Groups[1].Value : null;
+    }
+
+    private static string ExtractJsonStringField(string jsonChunk, string fieldName)
+    {
+        var m = Regex.Match(jsonChunk, $"\"{Regex.Escape(fieldName)}\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"");
+        if (!m.Success) return "";
+        var raw = m.Groups[1].Value;
+        var sb = new StringBuilder(raw.Length);
+        for (int i = 0; i < raw.Length; i++)
+        {
+            char c = raw[i];
+            if (c == '\\' && i + 1 < raw.Length)
+            {
+                char n = raw[++i];
+                switch (n)
+                {
+                    case '"': sb.Append('"'); break;
+                    case '\\': sb.Append('\\'); break;
+                    case '/': sb.Append('/'); break;
+                    case 'n': sb.Append('\n'); break;
+                    case 'r': sb.Append('\r'); break;
+                    case 't': sb.Append('\t'); break;
+                    case 'u' when i + 4 < raw.Length:
+                        if (int.TryParse(raw.Substring(i + 1, 4), System.Globalization.NumberStyles.HexNumber, null, out int code))
+                        {
+                            sb.Append((char)code);
+                            i += 4;
+                        }
+                        break;
+                    default: sb.Append(n); break;
+                }
+            }
+            else sb.Append(c);
+        }
+        return sb.ToString();
     }
 
     public static string NormalizeVersion(string v) => v.Trim().TrimStart('v', 'V');

@@ -2,8 +2,10 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -755,6 +757,7 @@ public partial class MainWindow : Window
             LblUpdateSub.Text = string.IsNullOrEmpty(rel.ExeDownloadUrl)
                 ? T($"Текущая: v{rel.CurrentVersion} · Откроется страница релиза на GitHub", $"Current: v{rel.CurrentVersion} · Opens GitHub release page")
                 : T($"Текущая: v{rel.CurrentVersion} · {rel.AssetName} ({rel.FormattedSize})", $"Current: v{rel.CurrentVersion} · {rel.AssetName} ({rel.FormattedSize})");
+            RenderUpdateNotesMarkdown(rel.ReleaseNotes);
             UpdateBanner.Visibility = Visibility.Visible;
             if (force) ShowToast(T($"Найдена новая версия v{rel.LatestVersion}", $"Found update v{rel.LatestVersion}"));
         }
@@ -809,6 +812,237 @@ public partial class MainWindow : Window
     {
         if (_availableRelease != null) DesktopAppUpdater.SkipVersion(_availableRelease.LatestVersion);
         UpdateBanner.Visibility = Visibility.Collapsed;
+    }
+
+    private static readonly Regex MdInlineRegex = new(
+        @"\[([^\]]+)\]\((https?://[^\s)]+)\)|`([^`]+)`|\*\*([^*]+)\*\*|__([^_]+)__|~~([^~]+)~~|\*([^*\r\n]+)\*|(https?://[^\s<>)\]]+)",
+        RegexOptions.Compiled);
+
+    private void RenderUpdateNotesMarkdown(string? markdown)
+    {
+        UpdateNotesPanel.Children.Clear();
+        if (string.IsNullOrWhiteSpace(markdown))
+        {
+            UpdateNotesContainer.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var accentBrush = (System.Windows.Media.Brush)FindResource("AccentBrush");
+        var textBrush = (System.Windows.Media.Brush)FindResource("TextPrimary");
+        var subBrush = (System.Windows.Media.Brush)FindResource("TextSecondary");
+        var codeBg = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2A, 0x2F, 0x24));
+        var lines = markdown!.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+
+        int i = 0;
+        while (i < lines.Length)
+        {
+            string raw = lines[i];
+            string trimmed = raw.Trim();
+            if (trimmed.Length == 0) { i++; continue; }
+
+            if (trimmed.StartsWith("```"))
+            {
+                var sb = new StringBuilder();
+                i++;
+                while (i < lines.Length && !lines[i].Trim().StartsWith("```"))
+                {
+                    if (sb.Length > 0) sb.AppendLine();
+                    sb.Append(lines[i]);
+                    i++;
+                }
+                if (i < lines.Length) i++;
+                if (sb.Length > 0)
+                {
+                    UpdateNotesPanel.Children.Add(new Border
+                    {
+                        Background = codeBg,
+                        CornerRadius = new CornerRadius(8),
+                        Padding = new Thickness(8, 5, 8, 5),
+                        Margin = new Thickness(0, 2, 0, 4),
+                        Child = new TextBlock
+                        {
+                            Text = sb.ToString(),
+                            FontFamily = new System.Windows.Media.FontFamily("Consolas"),
+                            FontSize = 11,
+                            Foreground = textBrush,
+                            TextWrapping = TextWrapping.Wrap
+                        }
+                    });
+                }
+                continue;
+            }
+
+            if (Regex.IsMatch(trimmed, @"^([-*_])\1{2,}$"))
+            {
+                UpdateNotesPanel.Children.Add(new Border
+                {
+                    Height = 1,
+                    Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x66, 0x8F, 0x99, 0x84)),
+                    Margin = new Thickness(0, 4, 0, 4)
+                });
+                i++;
+                continue;
+            }
+
+            var heading = Regex.Match(trimmed, @"^(#{1,4})\s+(.+)$");
+            if (heading.Success)
+            {
+                int lvl = heading.Groups[1].Value.Length;
+                var tb = new TextBlock
+                {
+                    FontWeight = FontWeights.SemiBold,
+                    FontSize = lvl == 1 ? 13 : (lvl == 2 ? 12 : 11.5),
+                    Foreground = textBrush,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, UpdateNotesPanel.Children.Count == 0 ? 0 : 5, 0, 2)
+                };
+                AppendMarkdownInlines(tb.Inlines, heading.Groups[2].Value.Trim(), accentBrush, textBrush, codeBg);
+                UpdateNotesPanel.Children.Add(tb);
+                i++;
+                continue;
+            }
+
+            if (trimmed.StartsWith(">"))
+            {
+                var qtb = new TextBlock
+                {
+                    FontSize = 11.5,
+                    FontStyle = FontStyles.Italic,
+                    Foreground = subBrush,
+                    TextWrapping = TextWrapping.Wrap
+                };
+                AppendMarkdownInlines(qtb.Inlines, trimmed.TrimStart('>').Trim(), accentBrush, textBrush, codeBg);
+                UpdateNotesPanel.Children.Add(new Border
+                {
+                    BorderBrush = accentBrush,
+                    BorderThickness = new Thickness(2.5, 0, 0, 0),
+                    Padding = new Thickness(8, 1, 0, 1),
+                    Margin = new Thickness(0, 2, 0, 3),
+                    Child = qtb
+                });
+                i++;
+                continue;
+            }
+
+            var bullet = Regex.Match(raw, @"^\s*[-*•]\s+(.+)$");
+            var ordered = !bullet.Success ? Regex.Match(raw, @"^\s*(\d+\.)\s+(.+)$") : null;
+            if (bullet.Success || (ordered != null && ordered.Success))
+            {
+                string marker = bullet.Success ? "•" : ordered!.Groups[1].Value;
+                string body = bullet.Success ? bullet.Groups[1].Value.Trim() : ordered!.Groups[2].Value.Trim();
+                var grid = new Grid { Margin = new Thickness(0, 1, 0, 2) };
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                var mTb = new TextBlock
+                {
+                    Text = marker,
+                    FontWeight = FontWeights.Bold,
+                    FontSize = 11.5,
+                    Foreground = accentBrush,
+                    Margin = new Thickness(0, 0, 6, 0)
+                };
+                var bTb = new TextBlock
+                {
+                    FontSize = 11.5,
+                    Foreground = subBrush,
+                    TextWrapping = TextWrapping.Wrap
+                };
+                AppendMarkdownInlines(bTb.Inlines, body, accentBrush, textBrush, codeBg);
+                Grid.SetColumn(mTb, 0);
+                Grid.SetColumn(bTb, 1);
+                grid.Children.Add(mTb);
+                grid.Children.Add(bTb);
+                UpdateNotesPanel.Children.Add(grid);
+                i++;
+                continue;
+            }
+
+            var pTb = new TextBlock
+            {
+                FontSize = 11.5,
+                Foreground = subBrush,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 1, 0, 3)
+            };
+            AppendMarkdownInlines(pTb.Inlines, trimmed, accentBrush, textBrush, codeBg);
+            UpdateNotesPanel.Children.Add(pTb);
+            i++;
+        }
+
+        UpdateNotesContainer.Visibility = UpdateNotesPanel.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static void AppendMarkdownInlines(
+        InlineCollection inlines,
+        string text,
+        System.Windows.Media.Brush linkBrush,
+        System.Windows.Media.Brush codeBrush,
+        System.Windows.Media.Brush codeBg)
+    {
+        int cursor = 0;
+        foreach (Match m in MdInlineRegex.Matches(text))
+        {
+            if (m.Index > cursor)
+                inlines.Add(new Run(text.Substring(cursor, m.Index - cursor)));
+
+            if (m.Groups[1].Success && m.Groups[2].Success)
+            {
+                AddHyperlink(inlines, m.Groups[1].Value, m.Groups[2].Value, linkBrush);
+            }
+            else if (m.Groups[3].Success)
+            {
+                inlines.Add(new Run($" {m.Groups[3].Value} ")
+                {
+                    FontFamily = new System.Windows.Media.FontFamily("Consolas"),
+                    Background = codeBg,
+                    Foreground = codeBrush
+                });
+            }
+            else if (m.Groups[4].Success || m.Groups[5].Success)
+            {
+                inlines.Add(new Bold(new Run(m.Groups[4].Success ? m.Groups[4].Value : m.Groups[5].Value)));
+            }
+            else if (m.Groups[6].Success)
+            {
+                inlines.Add(new Run(m.Groups[6].Value) { TextDecorations = TextDecorations.Strikethrough });
+            }
+            else if (m.Groups[7].Success)
+            {
+                inlines.Add(new Italic(new Run(m.Groups[7].Value)));
+            }
+            else if (m.Groups[8].Success)
+            {
+                string rawUrl = m.Groups[8].Value;
+                string url = rawUrl.TrimEnd('.', ',', ';', ':');
+                AddHyperlink(inlines, url, url, linkBrush);
+                if (url.Length < rawUrl.Length)
+                    inlines.Add(new Run(rawUrl.Substring(url.Length)));
+            }
+            cursor = m.Index + m.Length;
+        }
+        if (cursor < text.Length)
+            inlines.Add(new Run(text.Substring(cursor)));
+    }
+
+    private static void AddHyperlink(InlineCollection inlines, string label, string url, System.Windows.Media.Brush linkBrush)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            inlines.Add(new Run(label));
+            return;
+        }
+        var link = new Hyperlink(new Run(label))
+        {
+            NavigateUri = uri,
+            Foreground = linkBrush
+        };
+        link.RequestNavigate += (_, e) =>
+        {
+            try { Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true }); } catch { }
+            e.Handled = true;
+        };
+        inlines.Add(link);
     }
 
     // ─── WINDOWS HANDS-FREE (HFP) & MONO ────────────────────────────────────

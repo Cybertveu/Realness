@@ -7,14 +7,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.database.ContentObserver
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.media.MediaPlayer
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -55,12 +51,6 @@ enum class RenameScope {
     NEEDS_CDM_ASSOCIATION,
     LOCAL_ALIAS,
     RESET
-}
-
-enum class MonoAudioResult {
-    SUCCESS,
-    NEEDS_WRITE_SETTINGS,
-    BLOCKED_BY_OS_SECURITY
 }
 
 enum class SystemDeviceStatus {
@@ -196,26 +186,6 @@ class BudsViewModel(application: Application) : AndroidViewModel(application) {
     // Active A2DP Bluetooth audio codec & bitrate
     private val _activeCodec = MutableStateFlow<ActiveCodecInfo?>(null)
     val activeCodec: StateFlow<ActiveCodecInfo?> = _activeCodec.asStateFlow()
-
-    // Android system Mono Audio state ("master_mono" 0/1)
-    private val _monoAudioEnabled = MutableStateFlow(readSystemMonoAudio())
-    val monoAudioEnabled: StateFlow<Boolean> = _monoAudioEnabled.asStateFlow()
-
-    private val monoAudioObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
-        override fun onChange(selfChange: Boolean) {
-            _monoAudioEnabled.value = readSystemMonoAudio()
-        }
-    }
-
-    private fun readSystemMonoAudio(): Boolean = try {
-        Settings.System.getInt(getApplication<Application>().contentResolver, "master_mono", 0) == 1
-    } catch (_: Throwable) {
-        try {
-            Settings.Secure.getInt(getApplication<Application>().contentResolver, "master_mono", 0) == 1
-        } catch (_: Throwable) {
-            false
-        }
-    }
 
     private val bluetoothReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -354,14 +324,6 @@ class BudsViewModel(application: Application) : AndroidViewModel(application) {
         try {
             bluetoothAdapter?.getProfileProxy(application, profileListener, BluetoothProfile.A2DP)
         } catch (_: Exception) {}
-
-        try {
-            application.contentResolver.registerContentObserver(
-                Settings.System.getUriFor("master_mono"),
-                false,
-                monoAudioObserver
-            )
-        } catch (_: Throwable) {}
 
         viewModelScope.launch {
             bleManager.logFlow.collect { newLog ->
@@ -1021,60 +983,6 @@ class BudsViewModel(application: Application) : AndroidViewModel(application) {
         _recentLogs.value = emptyList()
     }
 
-    fun canWriteSystemSettings(): Boolean = try {
-        Settings.System.canWrite(getApplication())
-    } catch (_: Throwable) {
-        false
-    }
-
-    fun refreshMonoAudio() {
-        _monoAudioEnabled.value = readSystemMonoAudio()
-    }
-
-    /**
-     * Sets Android system Mono Audio (`master_mono` 0/1).
-     * On Google Pixel Buds Pro / Pro 2 (when connected), toggles hardware `sum_to_mono` directly without OS permissions.
-     * Distinguishes missing WRITE_SETTINGS from Android 10+ protected-key rejection (BLOCKED_BY_OS_SECURITY)
-     * so the UI never loops back to "Modify system settings" when permission is already granted.
-     */
-    fun setMonoAudio(enabled: Boolean): MonoAudioResult {
-        if (connectionState.value == BleConnectionState.CONNECTED && _detectedModel.value.supportsHardwareMono) {
-            bleManager.setHardwareMonoAudio(enabled)
-            return MonoAudioResult.SUCCESS
-        }
-        val ctx = getApplication<Application>()
-        val targetInt = if (enabled) 1 else 0
-        // Try writing immediately first (succeeds if WRITE_SECURE_SETTINGS was granted via ADB or on permissive OEMs)
-        try {
-            if (Settings.System.putInt(ctx.contentResolver, "master_mono", targetInt)) {
-                _monoAudioEnabled.value = enabled
-                return MonoAudioResult.SUCCESS
-            }
-        } catch (_: Throwable) {}
-
-        if (!Settings.System.canWrite(ctx)) {
-            return MonoAudioResult.NEEDS_WRITE_SETTINGS
-        }
-
-        // WRITE_SETTINGS is granted, retry Settings.System and fallback Settings.Secure
-        try {
-            if (Settings.System.putInt(ctx.contentResolver, "master_mono", targetInt)) {
-                _monoAudioEnabled.value = enabled
-                return MonoAudioResult.SUCCESS
-            }
-        } catch (_: Throwable) {}
-        try {
-            if (Settings.Secure.putInt(ctx.contentResolver, "master_mono", targetInt)) {
-                _monoAudioEnabled.value = enabled
-                return MonoAudioResult.SUCCESS
-            }
-        } catch (_: Throwable) {}
-
-        return MonoAudioResult.BLOCKED_BY_OS_SECURITY
-    }
-
-    fun toggleMonoAudio(): MonoAudioResult = setMonoAudio(!readSystemMonoAudio())
-
     /**
      * Generates a complete diagnostics profile (.txt) containing SDP UUIDs, GATT tables,
      * BLE ManufacturerData/ServiceData captures, A2DP codec info, and recent protocol logs.
@@ -1147,7 +1055,6 @@ class BudsViewModel(application: Application) : AndroidViewModel(application) {
         stopFindBuds()
         findBudsPlayer.release()
         try {
-            getApplication<Application>().contentResolver.unregisterContentObserver(monoAudioObserver)
             getApplication<Application>().unregisterReceiver(bluetoothReceiver)
             getApplication<Application>().unregisterReceiver(usbReceiver)
             a2dpProfile?.let { bluetoothAdapter?.closeProfileProxy(BluetoothProfile.A2DP, it) }

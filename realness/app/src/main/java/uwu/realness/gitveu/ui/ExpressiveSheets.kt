@@ -45,6 +45,7 @@ import uwu.realness.gitveu.audio.AutoEqCatalog
 import uwu.realness.gitveu.audio.EqTransferCodec
 import uwu.realness.gitveu.audio.FindBudsChannel
 import uwu.realness.gitveu.protocol.BudsProtocol
+import uwu.realness.gitveu.ui.components.MarkdownReleaseNotes
 import uwu.realness.gitveu.update.AppReleaseInfo
 import uwu.realness.gitveu.update.AppUpdater
 import uwu.realness.gitveu.update.UpdateDownloadState
@@ -1086,7 +1087,9 @@ fun FindBudsSheet(
                             .clip(CircleShape),
                         color = MaterialTheme.colorScheme.primary,
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        strokeCap = StrokeCap.Round
+                        strokeCap = StrokeCap.Round,
+                        gapSize = 0.dp,
+                        drawStopIndicator = {}
                     )
                 }
             }
@@ -1295,13 +1298,13 @@ fun UpdateReleaseDialog(
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 200.dp)
+                            .heightIn(max = 220.dp)
                     ) {
-                        Text(
-                            text = release.releaseNotes,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        MarkdownReleaseNotes(
+                            markdown = release.releaseNotes,
+                            onOpenUrl = onOpenInBrowser,
                             modifier = Modifier
+                                .fillMaxWidth()
                                 .verticalScroll(rememberScrollState())
                                 .padding(12.dp)
                         )
@@ -1323,14 +1326,18 @@ fun UpdateReleaseDialog(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(8.dp)
-                                        .clip(CircleShape)
+                                        .clip(CircleShape),
+                                    strokeCap = StrokeCap.Round,
+                                    gapSize = 0.dp,
+                                    drawStopIndicator = {}
                                 )
                             } else {
                                 LinearProgressIndicator(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(8.dp)
-                                        .clip(CircleShape)
+                                        .clip(CircleShape),
+                                    strokeCap = StrokeCap.Round
                                 )
                             }
                         }

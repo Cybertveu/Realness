@@ -64,7 +64,7 @@ sealed class UpdateDownloadState {
  */
 object AppUpdater {
 
-    private const val OWNER = "Gitveu"
+    private const val OWNER = "Cybertveu"
     private const val REPO = "Realness"
     private const val API_URL = "https://api.github.com/repos/$OWNER/$REPO/releases?per_page=20"
     private const val USER_AGENT = "realness-updater/${BuildConfig.VERSION_NAME}"

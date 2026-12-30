@@ -60,7 +60,7 @@
 
     <!-- Unsupported Device Warning -->
     <string name="unsupported_warning_title">Устройство не поддерживается</string>
-    <string name="unsupported_warning_message">«%s» не определилось автоматически. Поддерживаются: realme, OnePlus, OPPO, HUAWEI, HONOR, Nothing / CMF, Samsung Galaxy Buds, Sony, Bose, Soundcore, Xiaomi / Redmi, Sennheiser, Jabra, Google Pixel Buds, JBL, Logitech G. Вы также можете выбрать модель вручную в боковой панели.</string>
+    <string name="unsupported_warning_message">«%s» не определилось автоматически. Выберите модель вручную в боковом меню.</string>
 
     <!-- Permissions Banner -->
     <string name="perm_warning_title">Требуется доступ к Bluetooth</string>
@@ -298,9 +298,8 @@
     <string name="settings_app_info_desc">Разрешения и сведения о приложении в Android</string>
     <string name="settings_about_section">О приложении</string>
     <string name="settings_about_version">Версия %1$s (сборка %2$d)</string>
-    <string name="settings_about_summary">Открытый клиент для наушников: 22 бренда, 20 семейств протоколов, BLE-маячки AirPods/Beats и универсальный Standard Bluetooth.</string>
-    <string name="settings_about_github">Репозиторий на GitHub</string>
-    <string name="settings_about_devices">Список поддерживаемых устройств</string>
+    <string name="settings_about_github">GitHub</string>
+    <string name="settings_about_devices">Поддерживаемые устройства</string>
     <string name="popup_status_connecting">Подключение…</string>
     <string name="popup_status_connected">Подключено</string>
     <string name="popup_status_preview">Предпросмотр</string>
@@ -355,16 +354,7 @@
     <!-- Fast Pair, Mono Audio, AutoEQ Catalog & Diagnostics -->
     <string name="badge_fast_pair">Fast Pair</string>
     <string name="mono_audio_title">Моно-аудио</string>
-    <string name="mono_audio_desc">Объединяет левый и правый каналы в один моно-сигнал.</string>
-    <string name="mono_audio_desc_hw">Аппаратный моно-режим наушников (без системных разрешений Android).</string>
-    <string name="mono_audio_on">Моно ВКЛ</string>
-    <string name="mono_audio_off">Моно</string>
-    <string name="mono_audio_perm_toast">Разрешите изменение системных настроек для переключения моно.</string>
-    <string name="mono_audio_blocked_title">Ограничение Android для моно-аудио</string>
-    <string name="mono_audio_blocked_msg">Android 10+ блокирует изменение системного ключа master_mono сторонними приложениями даже при выданном разрешении «Изменение системных настроек». Переключите моно в «Спец. возможностях → Аудио» или разблокируйте переключение в realness через ADB:</string>
-    <string name="mono_audio_open_accessibility">Спец. возможности</string>
-    <string name="mono_audio_copy_adb">Скопировать ADB</string>
-    <string name="mono_audio_adb_copied">Команда ADB скопирована</string>
+    <string name="mono_audio_desc_hw">Аппаратный моно-режим на поддерживаемых наушниках.</string>
     <string name="conv_detect_title">Распознавание речи</string>
     <string name="conv_detect_desc">Автоматически снижает громкость и включает прозрачность, когда вы говорите.</string>
     <string name="wind_noise_title">Подавление шума ветра</string>
@@ -388,20 +378,18 @@
     <string name="diagnostics_export_btn">Экспорт диагностики</string>
     <string name="diagnostics_share_title">Поделиться профилем диагностики realness</string>
     <string name="diagnostics_export_error">Не удалось создать отчёт диагностики</string>
-    <string name="eq_btn_autoeq_catalog">Каталог AutoEQ (38+ / GitHub)</string>
+    <string name="eq_btn_autoeq_catalog">Каталог AutoEQ</string>
     <string name="autoeq_catalog_title">Каталог AutoEQ</string>
     <string name="autoeq_search_hint">Поиск модели наушников…</string>
-    <string name="autoeq_load_github_db">Поиск по всей базе AutoEq на GitHub (4000+)</string>
-    <string name="autoeq_loading_github">Загрузка индекса AutoEq с GitHub…</string>
-    <string name="autoeq_github_loaded_count">Загружено профилей AutoEq с GitHub: %d</string>
+    <string name="autoeq_load_github_db">Загрузить базу AutoEq</string>
+    <string name="autoeq_loading_github">Загрузка индекса AutoEq…</string>
+    <string name="autoeq_github_loaded_count">Загружено профилей AutoEq: %d</string>
     <string name="autoeq_fetch_error">Ошибка загрузки AutoEq: %s</string>
     <string name="autoeq_no_results">Подходящих моделей не найдено</string>
-    <string name="battery_history_title">История разряда (24 ч)</string>
+    <string name="battery_history_title">История разряда</string>
     <string name="battery_history_collecting">Сбор данных…</string>
     <string name="battery_history_clear">Сбросить</string>
     <string name="battery_history_left">Л %s</string>
     <string name="battery_history_right">П %s</string>
     <string name="battery_history_case">Кейс %s</string>
-    <string name="battery_history_delta_none">Без изм.</string>
-    <string name="battery_history_samples">Точек: %d</string>
 </resources>

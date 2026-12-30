@@ -78,7 +78,6 @@ import uwu.realness.gitveu.protocol.BudsProtocol.getAvailableActions
 import uwu.realness.gitveu.ui.components.BatteryHistoryCard
 import uwu.realness.gitveu.ui.components.UseTimeCard
 import uwu.realness.gitveu.viewmodel.BudsViewModel
-import uwu.realness.gitveu.viewmodel.MonoAudioResult
 import uwu.realness.gitveu.viewmodel.RenameScope
 import uwu.realness.gitveu.viewmodel.SystemDeviceStatus
 import uwu.realness.gitveu.widget.WidgetStateStore
@@ -115,7 +114,6 @@ class MainActivity : ComponentActivity() {
 
     private var pendingCdmRename: String? = null
     private var pendingEnablePopupAfterGrant: Boolean = false
-    private var pendingEnableMonoAfterGrant: Boolean = false
     private val systemStateRevision = mutableIntStateOf(0)
 
     private val cdmAssociationLauncher = registerForActivityResult(
@@ -226,11 +224,6 @@ class MainActivity : ComponentActivity() {
                             openOverlayPermissionSettings()
                         },
                         onOpenBatterySettings = { openBatteryOptimizationSettings() },
-                        onOpenWriteSettings = { enableMonoAfterGrant ->
-                            pendingEnableMonoAfterGrant = enableMonoAfterGrant
-                            openWriteSettingsPermission()
-                        },
-                        onOpenAccessibilitySettings = { openAccessibilitySettings() },
                         onOpenUrl = { url -> openExternalUrl(url) },
                         onRequestCdmRename = { dev, name -> requestCompanionAssociationAndRename(dev, name) }
                     )
@@ -247,13 +240,6 @@ class MainActivity : ComponentActivity() {
             if (popupMgr.canDrawOverlays()) {
                 popupMgr.setEnabled(true)
                 Toast.makeText(this, getString(R.string.settings_popup_enabled_toast), Toast.LENGTH_SHORT).show()
-            }
-        }
-        viewModel.refreshMonoAudio()
-        if (pendingEnableMonoAfterGrant) {
-            pendingEnableMonoAfterGrant = false
-            if (viewModel.canWriteSystemSettings()) {
-                viewModel.toggleMonoAudio()
             }
         }
         systemStateRevision.intValue++
@@ -304,26 +290,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun openWriteSettingsPermission() {
-        try {
-            val intent = Intent(
-                Settings.ACTION_MANAGE_WRITE_SETTINGS,
-                Uri.parse("package:$packageName")
-            )
-            startActivity(intent)
-        } catch (_: Throwable) {
-            openAppSettings()
-        }
-    }
-
-    private fun openAccessibilitySettings() {
-        try {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        } catch (_: Throwable) {
-            openAppSettings()
-        }
-    }
-
     private fun openExternalUrl(url: String) {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -349,8 +315,6 @@ fun MainScreen(
     onOpenSettings: () -> Unit,
     onOpenOverlaySettings: (enableAfterGrant: Boolean) -> Unit,
     onOpenBatterySettings: () -> Unit,
-    onOpenWriteSettings: (enableMonoAfterGrant: Boolean) -> Unit,
-    onOpenAccessibilitySettings: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onRequestCdmRename: (BluetoothDevice, String) -> Unit
 ) {
@@ -376,7 +340,6 @@ fun MainScreen(
     val findVolumeProgress by viewModel.findVolumeProgress.collectAsState()
     val findChannel by viewModel.findChannel.collectAsState()
     val activeCodec by viewModel.activeCodec.collectAsState()
-    val monoAudioEnabled by viewModel.monoAudioEnabled.collectAsState()
     val updateCheckState by AppUpdater.checkState.collectAsState()
 
     val exportDiagnosticsNow: () -> Unit = {
@@ -402,7 +365,6 @@ fun MainScreen(
     var creatingNewCustomProfile by remember { mutableStateOf(false) }
     var showFindBudsSheet by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
-    var showMonoBlockedDialog by remember { mutableStateOf(false) }
     var activeUpdateDialog by remember { mutableStateOf<AppReleaseInfo?>(null) }
 
     // Silent background update check on startup (throttled to 30 min like keqdroid)
@@ -603,17 +565,23 @@ fun MainScreen(
                         budsState.caseBattery
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         BatteryCard(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             title = stringResource(R.string.battery_left),
                             battery = budsState.leftBattery,
                             icon = Icons.Rounded.Headphones
                         )
                         BatteryCard(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             title = stringResource(R.string.battery_case),
                             battery = effectiveCaseBattery,
                             icon = Icons.Rounded.Inventory2,
@@ -621,7 +589,9 @@ fun MainScreen(
                             isCached = cachedCaseSubtitle != null
                         )
                         BatteryCard(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             title = stringResource(R.string.battery_right),
                             battery = budsState.rightBattery,
                             icon = Icons.Rounded.Headphones
@@ -976,6 +946,18 @@ fun MainScreen(
                             onSelected = { viewModel.setProtocolAutoOffMinutes(it) }
                         )
                     }
+
+                    if (detectedModel.supportsHardwareMono) {
+                        SwitchFeatureCard(
+                            title = stringResource(R.string.mono_audio_title),
+                            description = stringResource(R.string.mono_audio_desc_hw),
+                            icon = Icons.Rounded.Hearing,
+                            checked = budsState.hardwareMonoAudio,
+                            enabled = isConnected,
+                            allowToggleWhenUnknown = true,
+                            onToggle = { viewModel.setHardwareMonoAudio(it) }
+                        )
+                    }
                 }
 
                 // Total Usage Time Statistics (L / R)
@@ -994,33 +976,6 @@ fun MainScreen(
                         onClear = { viewModel.clearBatteryHistory() }
                     )
                 }
-
-                // Universal Mono Audio Switch Card (hardware sum_to_mono on Pixel Buds Pro/Pro 2, or Android system Mono)
-                val useHwMono = isConnected && detectedModel.supportsHardwareMono
-                SwitchFeatureCard(
-                    title = stringResource(R.string.mono_audio_title),
-                    description = stringResource(if (useHwMono) R.string.mono_audio_desc_hw else R.string.mono_audio_desc),
-                    icon = Icons.Rounded.Hearing,
-                    checked = if (useHwMono) (budsState.hardwareMonoAudio == true) else monoAudioEnabled,
-                    enabled = true,
-                    allowToggleWhenUnknown = true,
-                    onToggle = { wantEnable ->
-                        when (viewModel.setMonoAudio(wantEnable)) {
-                            MonoAudioResult.SUCCESS -> {}
-                            MonoAudioResult.NEEDS_WRITE_SETTINGS -> {
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.mono_audio_perm_toast),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                onOpenWriteSettings(true)
-                            }
-                            MonoAudioResult.BLOCKED_BY_OS_SECURITY -> {
-                                showMonoBlockedDialog = true
-                            }
-                        }
-                    }
-                )
 
                 // Protocol Logs Console & Diagnostics Export
                 LogsConsole(
@@ -1102,58 +1057,6 @@ fun MainScreen(
                         viewModel.setHardwareFindBuds(enabled)
                     },
                     onDismiss = { showFindBudsSheet = false }
-                )
-            }
-
-            // Android 10+ Mono Audio protected setting guidance dialog
-            if (showMonoBlockedDialog) {
-                val clipboard = LocalClipboardManager.current
-                val adbCmd = "adb shell pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS"
-                AlertDialog(
-                    onDismissRequest = { showMonoBlockedDialog = false },
-                    title = { Text(stringResource(R.string.mono_audio_blocked_title)) },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                text = stringResource(R.string.mono_audio_blocked_msg),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Text(
-                                    text = adbCmd,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(10.dp)
-                                )
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                showMonoBlockedDialog = false
-                                onOpenAccessibilitySettings()
-                            },
-                            shape = CircleShape
-                        ) {
-                            Text(stringResource(R.string.mono_audio_open_accessibility))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(
-                            onClick = {
-                                clipboard.setText(AnnotatedString(adbCmd))
-                                Toast.makeText(context, context.getString(R.string.mono_audio_adb_copied), Toast.LENGTH_SHORT).show()
-                                showMonoBlockedDialog = false
-                            }
-                        ) {
-                            Text(stringResource(R.string.mono_audio_copy_adb))
-                        }
-                    }
                 )
             }
 
@@ -1862,24 +1765,19 @@ fun ModelPickerDrawerContent(
                                     )
                                 }
                             }
-                            Text(
-                                text = stringResource(R.string.settings_about_summary),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                             HorizontalDivider(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                             )
                             DrawerLinkRow(
                                 icon = Icons.Rounded.Code,
                                 title = stringResource(R.string.settings_about_github),
-                                onClick = { onOpenUrl("https://github.com/Gitveu/Realness") }
+                                onClick = { onOpenUrl("https://github.com/Cybertveu/Realness") }
                             )
                             DrawerLinkRow(
                                 icon = Icons.Rounded.DevicesOther,
                                 title = stringResource(R.string.settings_about_devices),
                                 onClick = {
-                                    onOpenUrl("https://github.com/Gitveu/Realness/blob/main/SUPPORTED_DEVICES.md")
+                                    onOpenUrl("https://github.com/Cybertveu/Realness/blob/main/SUPPORTED_DEVICES.md")
                                 }
                             )
                         }
@@ -2482,7 +2380,9 @@ fun SingleHeadsetBatteryCard(
                     else -> MaterialTheme.colorScheme.tertiary
                 },
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                strokeCap = StrokeCap.Round
+                strokeCap = StrokeCap.Round,
+                gapSize = 0.dp,
+                drawStopIndicator = {}
             )
         }
     }
@@ -2615,7 +2515,7 @@ fun BatteryCard(
         Column(
             modifier = Modifier
                 .padding(horizontal = 12.dp, vertical = 14.dp)
-                .fillMaxWidth(),
+                .fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -2677,6 +2577,8 @@ fun BatteryCard(
                 )
             }
 
+            Spacer(modifier = Modifier.weight(1f))
+
             LinearProgressIndicator(
                 progress = { if (battery.level >= 0) battery.level / 100f else 0f },
                 modifier = Modifier
@@ -2690,7 +2592,9 @@ fun BatteryCard(
                     else -> MaterialTheme.colorScheme.tertiary
                 },
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                strokeCap = StrokeCap.Round
+                strokeCap = StrokeCap.Round,
+                gapSize = 0.dp,
+                drawStopIndicator = {}
             )
         }
     }
